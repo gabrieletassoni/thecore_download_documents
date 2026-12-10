@@ -1,8 +1,6 @@
 .bundle/
 log/*.log
 pkg/
-test/dummy/db/*.sqlite3
-test/dummy/db/*.sqlite3-journal
 test/dummy/log/*.log
 test/dummy/storage/
 test/dummy/tmp/
@@ -12,3 +10,12 @@ test/dummy/tmp/
 # same as thecore_backend_commons, thecore_ui_rails_admin and mytask.
 /vendor/bundle
 Gemfile.lock
+
+# Dummy app and ATOM CI line artefacts
+/test/dummy/db/schema.rb
+/coverage/
+/Gemfile.atom-ci*
+/sbom/
+
+# RuboCop: the ATOM CI line base, downloaded by rubocop from inherit_from.
+.rubocop-https*

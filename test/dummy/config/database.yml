@@ -1,14 +1,15 @@
-# PostgreSQL only: Postgres is the sole DB target of all Thecore gems and host apps, so this
-# dummy app never runs on SQLite. When DATABASE_URL is set (e.g. in the devcontainer), its
-# server/credentials win but config/boot.rb rewrites its database name to the ones below.
+# Postgres only: every Thecore gem and host app targets PostgreSQL exclusively, so this dummy app
+# never runs on SQLite. test/dummy/config/boot.rb rewrites DATABASE_URL (when set) to keep its
+# server/credentials but always point at this gem's own thecore_download_documents_<env> database
+# (in test, THECORE_DOWNLOAD_DOCUMENTS_TEST_DB when set, so parallel runs don't share one).
 default: &default
   adapter: postgresql
   encoding: unicode
+  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
   host: <%= ENV.fetch("PGHOST", "db") %>
   port: <%= ENV.fetch("PGPORT", 5432) %>
   username: <%= ENV.fetch("PGUSER", "postgres") %>
   password: <%= ENV.fetch("PGPASSWORD", "postgres") %>
-  pool: <%= ENV.fetch("RAILS_MAX_THREADS") { 5 } %>
 
 development:
   <<: *default
@@ -16,7 +17,7 @@ development:
 
 test:
   <<: *default
-  database: thecore_download_documents_test
+  database: <%= ENV.fetch("THECORE_DOWNLOAD_DOCUMENTS_TEST_DB", "thecore_download_documents_test") %>
 
 production:
   <<: *default
