@@ -13,27 +13,44 @@ framework documented at https://github.com/gabrieletassoni/thecore/tree/release/
 |---|---|
 | `lib/thecore_download_documents.rb` | `ThecoreDownloadDocuments.pdf_table(header, footer, rows, table_headers, filename)` and `.csv_table(rows, table_headers, filename)` |
 | `lib/thecore_download_documents/railtie.rb` | Hooks the gem into the host app |
-| `test/dummy_boot_smoke_test.rb` | Asserts the dummy app boots with the gem |
-| `README.md` | Publishing and test setup in detail |
+| `test/pdf_table_test.rb`, `test/csv_table_test.rb` | What the two helpers render |
+| `test/dummy_boot_smoke_test.rb` | Asserts the Dummy app boots with the gem on its own database |
 
 ## Running tests
 
-**PostgreSQL only**, never SQLite. `test/dummy/config/database.yml` uses `PGHOST`/`PGPORT`/
-`PGUSER`/`PGPASSWORD` (default `db`/`5432`/`postgres`/`postgres`) and databases
-`thecore_download_documents_<env>`. When `DATABASE_URL` is set (the devcontainer points it at the
-host app's dev database), `test/dummy/config/boot.rb` keeps its server and credentials but rewrites
-the database name, so the tests never touch the host's data.
+Minitest in the Dummy app `test/dummy` (copied from thecore_ui_rails_admin's), on **PostgreSQL
+only**, never SQLite. `test/dummy/config/database.yml` uses `PGHOST`/`PGPORT`/`PGUSER`/`PGPASSWORD`
+(default `db`/`5432`/`postgres`/`postgres`); when `DATABASE_URL` is set (the devcontainer points it
+at the host app's dev database), `test/dummy/config/boot.rb` keeps its server and credentials but
+always uses this gem's own database (`THECORE_DOWNLOAD_DOCUMENTS_TEST_DB` in test, default
+`thecore_download_documents_test`), so the tests never touch the host's data.
 
-One-time setup: `cd test/dummy && RAILS_ENV=test bin/rails db:create`. Then run `bin/test` from the
-gem root (one test: `bin/test test/dummy_boot_smoke_test.rb:6`).
+```bash
+bundle install
+(cd test/dummy && RAILS_ENV=test bin/rails db:create)
+bundle exec rake test
+```
 
-## Release
+## CI and release
 
-Bump `lib/thecore_download_documents/version.rb` and push to `release/3`:
-`.github/workflows/gempush.yml` tags the version and publishes it to RubyGems.org. A push that
-doesn't change the version publishes nothing, and no other branch ever publishes. Then, in each host
-app, `bundle update thecore_download_documents --conservative` and commit `Gemfile.lock` together
-with the moved submodule pointer.
+The ATOM test standard (thecore docs/GUIDE.md section 4.2.3). `.github/workflows/gempush.yml` is
+only a thin caller of the ATOM CI line `atom-ci/v3` (lint, Dummy app tests with the
+`.coverage-floor.yml` floor, gem SBOM, brakeman + bundler-audit, blocking licence gate; release and
+nightly), never a copy of its jobs. A version in `lib/thecore_download_documents/version.rb` with no
+tag yet, pushed to `release/3`, is published to RubyGems only when every job is green, with the SBOM
+and the JUnit report on the GitHub release. Lint blocks since the 2026-12-10 freeze in
+`.rubocop_todo.yml`: new code adds no offence, old ones are fixed when touched, never by mass
+autocorrect. Never bump the version unless a release is intended. Then, in each host app,
+`bundle update thecore_download_documents --conservative` and commit `Gemfile.lock` together with
+the moved submodule pointer.
+
+Licences: prawn, pdf-core and ttfunk declare `PRAWN`/`Nonstandard`, GPL-2.0, GPL-3.0; their LICENSE
+offers GPLv2, GPLv3 or Ruby's terms, so they pass by the ATOM CI line's licence clarification
+(`ci/licences.yml`, version ranges included). A prawn, pdf-core or ttfunk version outside those
+ranges fails the gate until the range is moved there after re-reading its LICENSE (#1).
+
+Behaviour inventory: `docs/BEHAVIOUR_INVENTORY.md` (thecore ADR 0013); its Optional integrations
+section classifies every guard on a constant outside the gemspec's closure (ADR 0014).
 
 ## Security scanning
 
@@ -47,9 +64,9 @@ Configured in the GitHub repository settings, not in files:
   rotate the secret; never bypass it.
 - **Dependabot alerts and security updates**, but no `dependabot.yml`, so no routine version-bump
   pull requests. This gem commits no `Gemfile.lock`, so Dependabot only sees the gemspec and the
-  workflow Actions: CVEs in the resolved Ruby dependencies are caught by `bundler-audit` in the host
-  apps' pipelines, whose `Gemfile.lock` resolves every ATOM.
-- Findings never block a release: GitHub notifies the owner. When one needs work, open a GitHub
+  workflow Actions: CVEs in the resolved Ruby dependencies are caught by the ATOM CI line's
+  bundler-audit (blocking at release and nightly) and in the host apps' pipelines.
+- CodeQL findings never block a release (brakeman and bundler-audit on the ATOM CI line do): GitHub notifies the owner. When one needs work, open a GitHub
   issue (see Agent skills).
 
 ## Agent skills
