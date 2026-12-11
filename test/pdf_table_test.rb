@@ -42,4 +42,14 @@ class PdfTableTest < ActiveSupport::TestCase
     assert_equal 1, drawn_texts(pdf).count('Printed by admin')
     assert_equal pages, pdf.scan(%r{/Stamp1 Do}).size
   end
+
+  test 'DLD-001 leaves the caller\'s rows as they were, the headers still first and bold' do
+    rows = [['Rossi', 8]]
+
+    pdf, = render(rows)
+
+    assert_equal [['Rossi', 8]], rows
+    assert_equal %w[Name Hours Rossi 8], drawn_texts(pdf).first(4)
+    assert_includes pdf, '/BaseFont /Helvetica-Bold'
+  end
 end
