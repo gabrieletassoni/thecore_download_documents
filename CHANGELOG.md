@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.1.1] - 2026-12-11
+
+### Fixed
+- **`pdf_table` and `csv_table` no longer change the caller's `rows`** (#3): they built the table with `rows.unshift(table_headers)`, so the caller's array gained the header row; they now use `[table_headers, *rows]`. The output is unchanged (headers first, bold in the PDF). Behaviour inventory entries DLD-001 and DLD-002. The only caller in the release/3 hosts, `thecore_spot_check_items` (`RootActions::CheckItems`), builds fresh rows per request and does not rely on the mutation: no host change needed.
+
 ## [3.1.0] - 2026-12-10
 
 ### Changed
