@@ -35,7 +35,7 @@ module ThecoreDownloadDocuments
     # Create another box that is placed on the page after our footer is
     pdf.bounding_box [pdf.bounds.left, pdf.bounds.top-8], width: pdf.bounds.width, height: pdf.bounds.height - 16 do
       #Generate the rest of your PDF content here
-      pdf.table rows.unshift(table_headers), header: true do |table| table.row(0).font_style = :bold end
+      pdf.table [table_headers, *rows], header: true do |table| table.row(0).font_style = :bold end
     end
 
     return pdf.render, {filename: "#{filename}.pdf", type: "application/pdf"}
@@ -43,7 +43,7 @@ module ThecoreDownloadDocuments
 
   def self.csv_table rows, table_headers, filename
     csv = CSV.generate do |row|
-      rows.unshift(table_headers).each do |data|
+      [table_headers, *rows].each do |data|
         row << data
       end
     end
