@@ -1,5 +1,6 @@
 # Coverage floor (percent) of the ATOM CI line's test job: CI fails below it. Set at the coverage
-# measured by CI when thecore_download_documents joined the line (#2, 2026-12-10: line 94.11,
-# branch 100.00); raise it by hand after each Behaviour inventory seam lands, never lower it.
-line: 94.0
-branch: 99.0
+# measured when thecore_download_documents joined the line (#2, 2026-12-10: line 94.11, branch
+# 100.00), raised after Phase B (#11, #12, 2026-12-13: line 95.23, branch 100.00); raise it by hand
+# after each Behaviour inventory seam lands, never lower it.
+line: 95.2
+branch: 100.0

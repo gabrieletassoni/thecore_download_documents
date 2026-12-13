@@ -1,5 +1,23 @@
 # Changelog
 
+## [3.2.0] - 2026-12-13
+
+Phase B of the ATOM test standard (gabrieletassoni/thecore#43): `docs/BEHAVIOUR_INVENTORY.md` confirmed by the maintainer (every seam, 19 entries), every entry covered by an id-named test (#11, #12), coverage floor raised to line 95.2%, branch 100%.
+
+### Changed
+- **PDFs use the bundled DejaVu Sans** (#4, DLD-008): any UTF-8 text the font covers (`Łódź`, `✓`, Cyrillic, Greek) is drawn instead of raising `Prawn::Errors::IncompatibleStringEncoding` (a 500 for the download). Regular and bold DejaVu Sans 2.37 ship in `lib/thecore_download_documents/fonts/` with their licence and are embedded as subsets; sizes and layout are unchanged, but the font is wider than Helvetica: 2,000 short rows take 106 pages instead of 100, and 37 columns of 10 characters fit instead of 38.
+- **Every PDF cell is written as its `to_s`** (#5, DLD-007): `Date`, `Time`, `Symbol`, `BigDecimal` and other values no longer raise; `nil` stays an empty cell.
+- **Forgiving PDF header and footer** (#6, DLD-006): `nil` is `{}`, String keys are read like Symbol keys, values go through `to_s`.
+- **CSV cells are formula-safe** (#7, DLD-014): a String cell starting with `=`, `+`, `-` or `@` gets a leading `'` (OWASP), so a typed value never becomes a formula in a spreadsheet; numbers stay numbers.
+- **CSVs start with the UTF-8 byte-order mark** (#8, DLD-016): Excel reads the accents; the separator is still the comma. A script that reads these CSVs must accept (or strip) the BOM.
+
+### Removed
+- **The `thecore_ui_rails_admin` and `thecore_ui_commons` dependencies** (#9, DLD-018): the helpers never used them. A host that relied on this gem to bring RailsAdmin must get it from its own dependencies; the only caller, thecore_spot_check_items, gets it through thecore_dataentry_commons.
+- **The commented rake file** `lib/tasks/thecore_download_documents_tasks.rake` (#10).
+
+### Known
+- A cell taller than a page is cut at the page's bottom with no error (prawn-table, also before 3.2.0): open for triage in #13.
+
 ## [3.1.1] - 2026-12-11
 
 ### Fixed

@@ -4,21 +4,23 @@
 
 A Rails gem (Ruby, a Railtie, not an engine) of the Thecore framework with helpers to export data as
 CSV and PDF in a simple tabular notation; PDFs can have a header and a footer on every page (Prawn,
-`prawn-table`). It depends on `thecore_ui_commons` and `thecore_ui_rails_admin`. Part of the
-framework documented at https://github.com/gabrieletassoni/thecore/tree/release/3.
+`prawn-table`). Since 3.2.0 it depends on no Thecore ATOM (only `rails`, `prawn`, `prawn-table`,
+`matrix`, `csv`). Part of the framework documented at https://github.com/gabrieletassoni/thecore/tree/release/3.
 
 ## Key files
 
 | File | Purpose |
 |---|---|
-| `lib/thecore_download_documents.rb` | `ThecoreDownloadDocuments.pdf_table(header, footer, rows, table_headers, filename)` and `.csv_table(rows, table_headers, filename)` |
+| `lib/thecore_download_documents.rb` | `ThecoreDownloadDocuments.pdf_table(header, footer, rows, table_headers, filename)` (DejaVu Sans, every cell `to_s`, nil header/footer = `{}`) and `.csv_table(rows, table_headers, filename)` (UTF-8 BOM, a `'` before String cells starting with `= + - @`) |
+| `lib/thecore_download_documents/fonts/` | DejaVu Sans 2.37 regular and bold (UTF-8 TrueType, #4) and their `LICENSE` |
 | `lib/thecore_download_documents/railtie.rb` | Hooks the gem into the host app |
-| `test/pdf_table_test.rb`, `test/csv_table_test.rb` | What the two helpers render |
+| `test/pdf_table_test.rb`, `test/csv_table_test.rb` | What the two helpers render (the PDF read back with `pdf-reader`, a test-only gem in the Gemfile) |
+| `test/gem_wiring_test.rb` | What requiring the gem loads and the runtime dependency list |
 | `test/dummy_boot_smoke_test.rb` | Asserts the Dummy app boots with the gem on its own database |
 
 ## Running tests
 
-Minitest in the Dummy app `test/dummy` (copied from thecore_ui_rails_admin's), on **PostgreSQL
+Minitest in the Dummy app `test/dummy` (a plain Rails app: no Devise or RailsAdmin), on **PostgreSQL
 only**, never SQLite. `test/dummy/config/database.yml` uses `PGHOST`/`PGPORT`/`PGUSER`/`PGPASSWORD`
 (default `db`/`5432`/`postgres`/`postgres`); when `DATABASE_URL` is set (the devcontainer points it
 at the host app's dev database), `test/dummy/config/boot.rb` keeps its server and credentials but
@@ -48,6 +50,12 @@ Licences: prawn, pdf-core and ttfunk declare `PRAWN`/`Nonstandard`, GPL-2.0, GPL
 offers GPLv2, GPLv3 or Ruby's terms, so they pass by the ATOM CI line's licence clarification
 (`ci/licences.yml`, version ranges included). A prawn, pdf-core or ttfunk version outside those
 ranges fails the gate until the range is moved there after re-reading its LICENSE (#1).
+
+The bundled DejaVu fonts are under the Bitstream Vera licence with public-domain DejaVu changes and
+Arev glyphs (`lib/thecore_download_documents/fonts/LICENSE`, shipped with them as it requires): a
+permissive font licence that allows redistribution inside software. The licence gate reads the
+licences of gems, not of files, so the gem stays `MIT`; keep the LICENSE next to the fonts and update
+both together.
 
 Behaviour inventory: `docs/BEHAVIOUR_INVENTORY.md` (thecore ADR 0013); its Optional integrations
 section classifies every guard on a constant outside the gemspec's closure (ADR 0014).
