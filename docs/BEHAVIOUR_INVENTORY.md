@@ -10,7 +10,7 @@ only `confirmed` entries drive `/tdd`, and test names start with the entry id (p
 
 Every shipped file belongs to one seam: `lib/thecore_download_documents.rb` (both helpers and the
 requires), `lib/thecore_download_documents/railtie.rb`, `lib/thecore_download_documents/version.rb` and
-the empty rake file `lib/tasks/thecore_download_documents_tasks.rake` (Gem wiring).
+(since 3.2.0) the fonts under `lib/thecore_download_documents/fonts/` (Gem wiring; the fonts serve `pdf_table`).
 
 Values below come from probes in the Dummy app on PostgreSQL on 2026-12-13 (scratch database
 `probe_dld_s4`, a scratch test deleted afterwards, output kept outside the repo), with the bundle CI
@@ -156,25 +156,35 @@ with no byte-order mark; a CSV of ASCII text only is tagged `US-ASCII`; a binary
 
 ## Gem wiring and dependencies
 
-`lib/thecore_download_documents.rb:1-6` (requires `thecore_ui_rails_admin`, `matrix`, `prawn`,
-`prawn/table`, `csv` and the Railtie), `ThecoreDownloadDocuments::Railtie` (an empty
-`Rails::Railtie`: no initializer, no rake task), the empty rake file and the gemspec
-(`rails >= 8.1, < 8.2`, `thecore_ui_commons ~> 3.0`, `thecore_ui_rails_admin ~> 3.0`, `prawn ~> 2.2`,
-`prawn-table ~> 0.2`, `matrix ~> 0.4`, `csv ~> 3.0`).
+`lib/thecore_download_documents.rb` (requires `matrix`, `prawn`, `prawn/table`, `csv` and the
+Railtie), `ThecoreDownloadDocuments::Railtie` (an empty `Rails::Railtie`, kept so a host and the Dummy
+boot test find the gem among the railties) and the gemspec (`rails >= 8.1, < 8.2`, `prawn ~> 2.2`,
+`prawn-table ~> 0.2`, `matrix ~> 0.4`, `csv ~> 3.0`). Since 3.2.0 (#9) the gem depends on no Thecore
+ATOM, so the Dummy app is a plain Rails app (no Devise `User`, `Ability` or asset stubs); its only
+caller, thecore_example_check_items, still gets RailsAdmin through thecore_dataentry_commons, which it
+requires first. The commented rake file was deleted in 3.2.0 (#10).
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| DLD-018 | host contract | disputed: [#9](https://github.com/gabrieletassoni/thecore_download_documents/issues/9) | existing, not id-named: `test/dummy_boot_smoke_test.rb` |
-| DLD-019 | other | disputed: [#9](https://github.com/gabrieletassoni/thecore_download_documents/issues/9), [#10](https://github.com/gabrieletassoni/thecore_download_documents/issues/10) | none |
+| DLD-018 | host contract | confirmed | `test/gem_wiring_test.rb` |
+| DLD-019 | other | confirmed | `test/gem_wiring_test.rb` |
 
 
-**DLD-018 Requiring the gem.** *Today*: Given a host whose bundle has thecore_download_documents, when Bundler
-requires it, then `ThecoreDownloadDocuments`, `Prawn::Document`, `Prawn::Table` and `CSV` are
-defined, `ThecoreDownloadDocuments::Railtie` is among `Rails.application.railties`, and
-`thecore_ui_rails_admin` (with `ThecoreUiCommons`) is loaded. *Intended* (maintainer, 2026-12-13, [#9](https://github.com/gabrieletassoni/thecore_download_documents/issues/9)): the gem no longer requires or declares `thecore_ui_rails_admin` and `thecore_ui_commons`.
+**DLD-018 Requiring the gem.** Given a host whose bundle has thecore_download_documents, when Bundler
+requires it, then `ThecoreDownloadDocuments` (with `pdf_table` and `csv_table`), `Prawn::Document`,
+`Prawn::Table` and `CSV` are defined and `ThecoreDownloadDocuments::Railtie` is among
+`Rails.application.railties`; RailsAdmin and `ThecoreUiCommons` are not loaded by this gem (a host
+gets them from its own dependencies). Fixed in 3.2.0 (#9): before it, the gem required
+`thecore_ui_rails_admin` and declared it and `thecore_ui_commons`, so every host installing it loaded
+RailsAdmin.
 
-**DLD-019 No initializer, no task, no route.** *Today*: Given the app booted, then the gem adds no
-initializer, rake task, route, migration, seed or translation (read only). *Intended* (maintainer, 2026-12-13, [#9](https://github.com/gabrieletassoni/thecore_download_documents/issues/9), [#10](https://github.com/gabrieletassoni/thecore_download_documents/issues/10)): the Railtie stays, the commented rake file is deleted (#10), and the gem depends only on `rails`, `prawn`, `prawn-table`, `matrix` and `csv` (#9).
+**DLD-019 No initializer, no task, no route; five runtime dependencies.** Given the gem, then its
+runtime dependencies are `csv`, `matrix`, `prawn`, `prawn-table` and `rails`; it ships no `app`,
+`config` or `db` file and, besides `lib/thecore_download_documents.rb` and
+`lib/thecore_download_documents/` (the Railtie, the version and the fonts), only `MIT-LICENSE`,
+`README.md` and `Rakefile`: no initializer, rake task, route, migration, seed or translation. Fixed in
+3.2.0 (#9, #10): before it, it also declared `thecore_ui_rails_admin` and `thecore_ui_commons` and
+shipped a commented rake file (`lib/tasks/thecore_download_documents_tasks.rake`).
 
 ## Optional integrations
 
