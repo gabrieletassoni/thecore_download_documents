@@ -12,9 +12,10 @@ CSV and PDF in a simple tabular notation; PDFs can have a header and a footer on
 | File | Purpose |
 |---|---|
 | `lib/thecore_download_documents.rb` | `ThecoreDownloadDocuments.pdf_table(header, footer, rows, table_headers, filename)` (DejaVu Sans, every cell `to_s`, nil header/footer = `{}`) and `.csv_table(rows, table_headers, filename)` (UTF-8 BOM, a `'` before String cells starting with `= + - @`) |
+| `lib/thecore_download_documents/page_rows.rb` | `ThecoreDownloadDocuments::PageRows`: splits a row taller than a page into continuation rows (prawn-table never splits a row and would cut it, #13); a cell that cannot fit any text on a page raises `ArgumentError` naming row and column |
 | `lib/thecore_download_documents/fonts/` | DejaVu Sans 2.37 regular and bold (UTF-8 TrueType, #4) and their `LICENSE` |
 | `lib/thecore_download_documents/railtie.rb` | Hooks the gem into the host app |
-| `test/pdf_table_test.rb`, `test/csv_table_test.rb` | What the two helpers render (the PDF read back with `pdf-reader`, a test-only gem in the Gemfile) |
+| `test/pdf_table_test.rb`, `test/csv_table_test.rb` | What the two helpers render (the PDF read back with `pdf-reader`, a test-only gem in the Gemfile, through `test/support/pdf_reading.rb`) |
 | `test/gem_wiring_test.rb` | What requiring the gem loads and the runtime dependency list |
 | `test/dummy_boot_smoke_test.rb` | Asserts the Dummy app boots with the gem on its own database |
 
