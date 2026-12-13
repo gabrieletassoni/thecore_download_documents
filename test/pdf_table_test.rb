@@ -75,4 +75,22 @@ class PdfTableTest < ActiveSupport::TestCase
                  drawn_texts(pdf)
     assert_equal %w[DejaVuSans DejaVuSans-Bold], fonts(pdf)
   end
+
+  # DLD-007 (#5): both helpers accept the same rows.
+  test 'DLD-007 converts every cell with to_s, nil staying an empty cell' do
+    rows = [[:sym, Date.new(2026, 12, 13)], [Time.utc(2026, 12, 13, 10), BigDecimal('4.50')], [{ a: 1 }, nil]]
+
+    pdf, = render(rows, header: {}, footer: {}, table_headers: [:name, 2])
+
+    assert_equal ['name', '2', 'sym', '2026-12-13', '2026-12-13 10:00:00 UTC', '4.5', { a: 1 }.to_s], drawn_texts(pdf)
+  end
+
+  # DLD-006 (#6): a nil header or footer is {}, keys are indifferent, values go through to_s.
+  test 'DLD-006 header and footer: nil is empty, string keys are read, values converted with to_s' do
+    pdf, = render([['a', 1]], header: nil, footer: nil)
+    assert_equal %w[Name Hours a 1], drawn_texts(pdf)
+
+    pdf, = render([['a', 1]], header: { 'left' => 'SL', center: 8 }, footer: { 'right' => :done })
+    assert_equal %w[Name Hours a 1 SL 8 done], drawn_texts(pdf)
+  end
 end

@@ -45,8 +45,8 @@ thecore_spot_check_items' `check_items` (export `pdf`).
 | DLD-003 | host contract | confirmed | existing, not id-named: `test/pdf_table_test.rb` |
 | DLD-004 | host contract | confirmed | existing, not id-named: `test/pdf_table_test.rb` |
 | DLD-005 | host contract | confirmed | none |
-| DLD-006 | other | disputed: [#6](https://github.com/gabrieletassoni/thecore_download_documents/issues/6) | none |
-| DLD-007 | host contract | disputed: [#5](https://github.com/gabrieletassoni/thecore_download_documents/issues/5) | none |
+| DLD-006 | other | confirmed | `test/pdf_table_test.rb` |
+| DLD-007 | host contract | confirmed | `test/pdf_table_test.rb` |
 | DLD-008 | host contract | confirmed | `test/pdf_table_test.rb` |
 | DLD-009 | other | confirmed | none |
 | DLD-010 | other | confirmed | none |
@@ -77,15 +77,18 @@ then the PDF has only the table headers (`A`, `B`) and the header and footer; gi
 Given `table_headers = []` and `rows = []`, it raises `NoMethodError` (`undefined method '+' for nil`,
 from prawn-table).
 
-**DLD-006 Header and footer must be Hashes of Strings with Symbol keys.** *Today*: Given header `nil`, then
-`NoMethodError` (`undefined method '[]' for nil`); given `{ left: 8 }`, then `NoMethodError`
-(`undefined method 'encode' for an instance of Integer`); given `{ "left" => "SL" }`, then the PDF
-draws no header text (`SL` absent). *Intended* (maintainer, 2026-12-13, [#6](https://github.com/gabrieletassoni/thecore_download_documents/issues/6)): a `nil` header or footer is `{}`, keys are read with indifferent access and values converted with `to_s`.
+**DLD-006 Header and footer are forgiving.** Given header and footer `nil`, then nothing is drawn for
+them; given header `{ "left" => "SL", center: 8 }` and footer `{ "right" => :done }`, then `SL`, `8`
+and `done` are drawn: a `nil` header or footer is `{}`, String and Symbol keys are both read and every
+value goes through `to_s`. Fixed in 3.2.0 (#6): before it, `nil` raised `NoMethodError`, a non-String
+value raised `undefined method 'encode'` and String keys were silently ignored.
 
-**DLD-007 Cells must be Strings, Integers, Floats or nil.** *Today*: Given a row `[:sym, Date.new(2026, 12, 13)]`
-or `[Time.utc(2026, 12, 13, 10), BigDecimal("4.50")]`, then `Prawn::Errors::UnrecognizedTableContent`
-(raised by the first cell; a `BigDecimal` alone was not probed);
-given `[{ a: 1 }, 2]`, then `NoMethodError` (`undefined method 'a=' for an instance of Prawn::Table::Cell::Text`). *Intended* (maintainer, 2026-12-13, [#5](https://github.com/gabrieletassoni/thecore_download_documents/issues/5)): every cell (headers included) is converted with `to_s`, `nil` staying an empty cell: `[:sym, Date.new(2026, 12, 13)]` draws `sym`, `2026-12-13`.
+**DLD-007 Every cell is drawn as its `to_s`.** Given table headers `[:name, 2]` and the rows
+`[:sym, Date.new(2026, 12, 13)]`, `[Time.utc(2026, 12, 13, 10), BigDecimal("4.50")]` and
+`[{ a: 1 }, nil]`, then the PDF draws `name`, `2`, `sym`, `2026-12-13`, `2026-12-13 10:00:00 UTC`,
+`4.5`, the Hash's `to_s` and an empty cell for `nil`: `pdf_table` accepts the rows `csv_table` does
+(DLD-015). Fixed in 3.2.0 (#5): before it, a `Date`, `Time` or `Symbol` cell raised
+`Prawn::Errors::UnrecognizedTableContent` and a Hash cell `NoMethodError`.
 
 **DLD-008 Text is drawn in the bundled DejaVu Sans.** Given cells `"Łódź"`, `"Привет"`,
 `"Città perché €"` and `"✓ ok"`, the header `{ left: "✓ header" }` and the footer
