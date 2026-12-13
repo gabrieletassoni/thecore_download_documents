@@ -1,61 +1,65 @@
-require 'matrix'
-require "prawn"
-require "prawn/table"
-require 'csv'
-require "thecore_download_documents/railtie"
+# frozen_string_literal: true
 
+require 'matrix'
+require 'prawn'
+require 'prawn/table'
+require 'csv'
+require 'thecore_download_documents/railtie'
+
+# Helpers that render rows as a PDF table or as a CSV, with the options a controller's send_data takes.
 module ThecoreDownloadDocuments
   # DejaVu Sans 2.37, bundled with the gem (licence in fonts/LICENSE): a UTF-8 TrueType font, so a PDF
   # can draw any text the font covers, not only Windows-1252 (#4).
-  FONTS_DIR = File.expand_path("thecore_download_documents/fonts", __dir__)
+  FONTS_DIR = File.expand_path('thecore_download_documents/fonts', __dir__)
   FONT_FAMILY = {
-    normal: File.join(FONTS_DIR, "DejaVuSans.ttf"),
-    bold: File.join(FONTS_DIR, "DejaVuSans-Bold.ttf")
+    normal: File.join(FONTS_DIR, 'DejaVuSans.ttf'),
+    bold: File.join(FONTS_DIR, 'DejaVuSans-Bold.ttf')
   }.freeze
 
-  def self.pdf_table header, footer, rows, table_headers, filename
-    pdf = Prawn::Document.new page_layout: :landscape, page_size: "A4"
-    pdf.font_families.update("DejaVuSans" => FONT_FAMILY)
-    pdf.font "DejaVuSans"
+  # An A4 landscape PDF: the table (headers first, bold, repeated on every page) and the header and
+  # footer texts (:left, :center, :right) on every page.
+  def self.pdf_table(header, footer, rows, table_headers, filename)
+    pdf = Prawn::Document.new page_layout: :landscape, page_size: 'A4'
+    pdf.font_families.update('DejaVuSans' => FONT_FAMILY)
+    pdf.font 'DejaVuSans'
     pdf.repeat :all do
-      # Header
-      pdf.bounding_box [pdf.bounds.left, pdf.bounds.top], width: pdf.bounds.width do
-        pdf.float do
-          pdf.text (header[:left] || ""), size: 8, align: :left
-        end
-        pdf.float do
-          pdf.text (header[:center] || ""), size: 8, align: :center
-        end
-        pdf.text (header[:right] || ""), size: 8, align: :right
-      end
-      # Footer
-      pdf.bounding_box [pdf.bounds.left, pdf.bounds.bottom + 18], width: pdf.bounds.width do
-        pdf.float do
-          pdf.text (footer[:left] || ""), size: 8, align: :left
-        end
-        pdf.float do
-          pdf.text (footer[:center] || ""), size: 8, align: :center
-        end
-        pdf.text (footer[:right] || ""), size: 8, align: :right
-      end
-    end
-    
-    # Create another box that is placed on the page after our footer is
-    pdf.bounding_box [pdf.bounds.left, pdf.bounds.top-8], width: pdf.bounds.width, height: pdf.bounds.height - 16 do
-      #Generate the rest of your PDF content here
-      pdf.table [table_headers, *rows], header: true do |table| table.row(0).font_style = :bold end
+      edge_texts(pdf, header, pdf.bounds.top)
+      edge_texts(pdf, footer, pdf.bounds.bottom + 18)
     end
 
-    return pdf.render, {filename: "#{filename}.pdf", type: "application/pdf"}
+    # The table sits between the header and the footer.
+    pdf.bounding_box [pdf.bounds.left, pdf.bounds.top - 8], width: pdf.bounds.width, height: pdf.bounds.height - 16 do
+      pdf.table(cells([table_headers, *rows]), header: true) { |table| table.row(0).font_style = :bold }
+    end
+
+    [pdf.render, { filename: "#{filename}.pdf", type: 'application/pdf' }]
   end
 
-  def self.csv_table rows, table_headers, filename
+  def self.csv_table(rows, table_headers, filename)
     csv = CSV.generate do |row|
       [table_headers, *rows].each do |data|
         row << data
       end
     end
 
-    return csv, {filename: "#{filename}.csv", type: "text/csv"}
+    [csv, { filename: "#{filename}.csv", type: 'text/csv' }]
   end
+
+  # One line of three texts at +top+; a nil header or footer is empty, keys are indifferent and every
+  # value goes through to_s (#6).
+  def self.edge_texts(pdf, texts, top)
+    texts = (texts || {}).to_h.transform_keys(&:to_s)
+    pdf.bounding_box [pdf.bounds.left, top], width: pdf.bounds.width do
+      pdf.float { pdf.text texts['left'].to_s, size: 8, align: :left }
+      pdf.float { pdf.text texts['center'].to_s, size: 8, align: :center }
+      pdf.text texts['right'].to_s, size: 8, align: :right
+    end
+  end
+  private_class_method :edge_texts
+
+  # Every cell as text, so the PDF accepts the rows the CSV does; nil stays an empty cell (#5).
+  def self.cells(rows)
+    rows.map { |row| row.map(&:to_s) }
+  end
+  private_class_method :cells
 end
