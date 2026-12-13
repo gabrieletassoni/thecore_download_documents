@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_download_documents
 
-- **ATOM**: thecore_download_documents, release line 3 (3.1.1)
+- **ATOM**: thecore_download_documents, release line 3 (3.2.0)
 - **Last full audit**: 2026-12-13 (every seam confirmed by the maintainer)
 - **Seams**: [`ThecoreDownloadDocuments.pdf_table`](#thecoredownloaddocumentspdf_table) · [`ThecoreDownloadDocuments.csv_table`](#thecoredownloaddocumentscsv_table) · [Gem wiring and dependencies](#gem-wiring-and-dependencies)
 
@@ -206,8 +206,8 @@ shipped a commented rake file (`lib/tasks/thecore_download_documents_tasks.rake`
 
 Every guard on a constant outside the gemspec's dependency closure, classified at the ATOM test
 standard adoption (#2, 2026-12-10) per thecore ADR 0014 and checked again by the full draft of
-2026-12-13: there is none. The gem requires `thecore_ui_rails_admin`, `matrix`, `prawn`,
-`prawn/table` and `csv` unconditionally, all in its gemspec; the helpers take plain Ruby values and
+2026-12-13: there is none. The gem requires `matrix`, `prawn`, `prawn/table` and
+`csv` unconditionally (no Thecore ATOM since 3.2.0, #9), all in its gemspec; the helpers take plain Ruby values and
 call nothing of the host (the caller's `send_data` is the caller's).
 
 | guard | seam | kind | action |
