@@ -42,15 +42,15 @@ thecore_example_check_items' `check_items` (export `pdf`).
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | DLD-001 | host contract | confirmed | `test/pdf_table_test.rb` |
-| DLD-003 | host contract | confirmed | existing, not id-named: `test/pdf_table_test.rb` |
-| DLD-004 | host contract | confirmed | existing, not id-named: `test/pdf_table_test.rb` |
-| DLD-005 | host contract | confirmed | none |
+| DLD-003 | host contract | confirmed | `test/pdf_table_test.rb` |
+| DLD-004 | host contract | confirmed | `test/pdf_table_test.rb` |
+| DLD-005 | host contract | confirmed | `test/pdf_table_test.rb` |
 | DLD-006 | other | confirmed | `test/pdf_table_test.rb` |
 | DLD-007 | host contract | confirmed | `test/pdf_table_test.rb` |
 | DLD-008 | host contract | confirmed | `test/pdf_table_test.rb` |
-| DLD-009 | other | confirmed | none |
-| DLD-010 | other | confirmed | none |
-| DLD-011 | security | confirmed | none |
+| DLD-009 | other | confirmed | `test/pdf_table_test.rb` |
+| DLD-010 | other | confirmed | `test/pdf_table_test.rb` |
+| DLD-011 | security | confirmed | `test/pdf_table_test.rb` |
 
 
 **DLD-001 The caller's rows are not modified.** Given `rows = [['Rossi', 8]]`, when
@@ -101,8 +101,11 @@ box. Fixed in 3.2.0 (#4): before it, the built-in Helvetica accepted only Window
 
 **DLD-009 A table wider than the page raises.** Given 40 columns of `"abcdefghij"`, then
 `Prawn::Errors::CannotFit` ("Table's width was set too small to contain its contents (min width
-813.7600000000007, requested 769.89)"; 37 such columns fit, with DejaVu Sans since 3.2.0); a single 5,000-character cell wraps inside its column, and a
-cell of 200 lines continues on the next page (2 pages).
+813.7600000000007, requested 769.89)"; 37 such columns fit, with DejaVu Sans since 3.2.0). A cell
+taller than a page is not split: its row moves to a new page and is cut at the page's bottom, with no
+error (5,000 `x`: page 1 empty, 3,640 drawn on page 2; 200 lines: `line 0`..`line 34` drawn on page
+2, the rest lost). The draft wrote "wraps" / "continues on the next page" without reading the drawn
+text back; open for triage in [#13](https://github.com/gabrieletassoni/thecore_download_documents/issues/13).
 
 **DLD-010 Cell text is drawn literally.** Given a cell `"<b>x</b>"`, then the PDF draws `<b>x</b>` as
 text (no inline formatting).
