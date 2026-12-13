@@ -1,5 +1,10 @@
 # Changelog
 
+## [3.2.1] - 2026-12-13
+
+### Fixed
+- **A PDF cell taller than a page continues on the next pages** (#13, DLD-009): prawn-table never splits a row, so such a row was moved to a new page and cut at its bottom with no error (a 200-line cell drew 35 lines, a 5,000-character cell 3,640 characters). `pdf_table` now turns the row into several rows with the same column widths, each cell's text continuing in the next one, under the repeated table headers; no text is lost. A cell that cannot fit any text on a page (table headers taller than the page, or leaving no room for one line) raises `ArgumentError` naming the row and column, e.g. `pdf_table: row 1, column 2 (Notes) cannot fit on a page`. Rows that fit a page are drawn as before. Coverage floor raised to line 97.6%.
+
 ## [3.2.0] - 2026-12-13
 
 Phase B of the ATOM test standard (gabrieletassoni/thecore#43): `docs/BEHAVIOUR_INVENTORY.md` confirmed by the maintainer (every seam, 19 entries), every entry covered by an id-named test (#11, #12), coverage floor raised to line 95.2%, branch 100%.
