@@ -124,39 +124,45 @@ options: comma, `"\n"`, double-quote quoting), plus the `send_data` options. Ans
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | DLD-002 | host contract | confirmed | `test/csv_table_test.rb` |
-| DLD-012 | host contract | confirmed | existing, not id-named: `test/csv_table_test.rb` |
-| DLD-013 | other | confirmed | none |
-| DLD-014 | security | disputed: [#7](https://github.com/gabrieletassoni/thecore_download_documents/issues/7) | none |
-| DLD-015 | other | confirmed | none |
-| DLD-016 | host contract | disputed: [#8](https://github.com/gabrieletassoni/thecore_download_documents/issues/8) | none |
-| DLD-017 | security | confirmed | none |
+| DLD-012 | host contract | confirmed | `test/csv_table_test.rb` |
+| DLD-013 | other | confirmed | `test/csv_table_test.rb` |
+| DLD-014 | security | confirmed | `test/csv_table_test.rb` |
+| DLD-015 | other | confirmed | `test/csv_table_test.rb` |
+| DLD-016 | host contract | confirmed | `test/csv_table_test.rb` |
+| DLD-017 | security | confirmed | `test/csv_table_test.rb` |
 
 
 **DLD-002 The caller's rows are not modified.** Given `rows = [['Rossi', 8]]`, when
 `csv_table(rows, %w[Name Hours], 'hours')` renders, then `rows` is still `[['Rossi', 8]]` and the
-CSV is still `"Name,Hours\nRossi,8\n"` (#3).
+CSV is `"﻿Name,Hours\nRossi,8\n"` (#3; the BOM since 3.2.0, DLD-016).
 
 **DLD-012 Headers then rows, quoted where needed.** Given `rows = [["Rossi, Mario", 8], ["Bianchi", 4.5]]`
 and `%w[Name Hours]`, when `csv_table(rows, headers, "hours")`, then
-`"Name,Hours\n\"Rossi, Mario\",8\nBianchi,4.5\n"` and `{ filename: "hours.csv", type: "text/csv" }`;
-a cell `a"b` is written `"a""b"` and a cell with a newline is quoted (`"c\nd"`).
+`"﻿Name,Hours\n\"Rossi, Mario\",8\nBianchi,4.5\n"` and `{ filename: "hours.csv", type: "text/csv" }`;
+a cell `a"b` is written `"a""b"` and a cell with a newline is quoted (`"c\nd"`). The BOM leads every
+CSV since 3.2.0 (DLD-016).
 
-**DLD-013 Missing parts.** Given `rows = nil`, then `"A,B\n"`; given `rows = []` and headers `[]`,
-then `"\n"`; a `nil` cell is empty (`"a,\n"`); rows of different lengths are written as they are
-(`"A,B\na\nb,2,3\n"`).
+**DLD-013 Missing parts.** Given `rows = nil`, then `"﻿A,B\n"`; given `rows = []` and headers
+`[]`, then `"﻿\n"`; a `nil` cell is empty (`"a,\n"`); rows of different lengths are written as
+they are (`"A,B\na\nb,2,3\n"`). The BOM leads every CSV since 3.2.0 (DLD-016).
 
-**DLD-014 Cells are written as they are, formulas included.** *Today*: Given the row
-`["=1+2", "+SUM(A1)", "-3", "@cmd", "=HYPERLINK(\"http://x\")"]`, then the line is
-`=1+2,+SUM(A1),-3,@cmd,"=HYPERLINK(""http://x"")"`. *Intended* (maintainer, 2026-12-13, [#7](https://github.com/gabrieletassoni/thecore_download_documents/issues/7)): a String cell starting with `=`, `+`, `-` or `@` is written with a leading `'`; numbers stay numbers.
+**DLD-014 Cells that would be formulas get a leading quote.** Given the headers `["=H", "B"]` and the
+row `["=1+2", "+SUM(A1)", "-3", "@cmd", "=HYPERLINK(\"http://x\")", -3, 4.5, "a=b"]`, then the lines are
+`'=H,B` and `'=1+2,'+SUM(A1),'-3,'@cmd,"'=HYPERLINK(""http://x"")",-3,4.5,a=b`: a String cell
+starting with `=`, `+`, `-` or `@` is written with a leading `'` (OWASP advice), numbers stay numbers.
+Fixed in 3.2.0 (#7): before it, such cells were written as they were, so a typed value became a
+formula in Excel or LibreOffice.
 
 **DLD-015 Any cell is written with `to_s`.** Given the row
-`[:sym, Date.new(2026, 12, 13), Time.utc(2026, 12, 13, 10), BigDecimal("4.50"), 4.5, true]`, then
-`sym,2026-12-13,2026-12-13 10:00:00 UTC,4.5,4.5,true`; a nested Array is written as its `inspect`,
-quoted (`"[""x"", ""y""]"`); a row that is a Hash raises `NoMethodError`.
+`[:sym, Date.new(2026, 12, 13), Time.utc(2026, 12, 13, 10), BigDecimal("4.50"), 4.5, true, %w[x y]]`,
+then `sym,2026-12-13,2026-12-13 10:00:00 UTC,4.5,4.5,true,"[""x"", ""y""]"` (a nested Array is
+written as its `inspect`, quoted); a row that is a Hash raises `NoMethodError` (callers pass arrays of
+arrays; maintainer, 2026-12-13: keep).
 
-**DLD-016 UTF-8, no BOM, comma.** *Today*: Given `[["Città", "€"]]`, then `"A,B\nCittà,€\n"` encoded UTF-8
-with no byte-order mark; a CSV of ASCII text only is tagged `US-ASCII`; a binary (`ASCII-8BIT`) cell
-`"caf\xC3\xA9"` is copied byte for byte. *Intended* (maintainer, 2026-12-13, [#8](https://github.com/gabrieletassoni/thecore_download_documents/issues/8)): the CSV starts with the UTF-8 BOM and is UTF-8; the separator stays the comma.
+**DLD-016 UTF-8 with the byte-order mark, comma separated.** Given `[["Città", "€"]]`, then
+`"﻿A,B\nCittà,€\n"`: every CSV starts with the UTF-8 BOM (`EF BB BF`) and is tagged UTF-8 (an
+ASCII-only one too); the separator is the comma. Fixed in 3.2.0 (#8): before it, there was no BOM
+(Excel with Italian settings showed `CittÃ `) and an ASCII-only CSV was tagged `US-ASCII`.
 
 **DLD-017 The filename is used as given.** Given filename `"../../etc/passwd"`, then
 `{ filename: "../../etc/passwd.csv", type: "text/csv" }`; no file is written (as DLD-011).
