@@ -5,9 +5,18 @@ require 'csv'
 require "thecore_download_documents/railtie"
 
 module ThecoreDownloadDocuments
-  # Your code goes here...
+  # DejaVu Sans 2.37, bundled with the gem (licence in fonts/LICENSE): a UTF-8 TrueType font, so a PDF
+  # can draw any text the font covers, not only Windows-1252 (#4).
+  FONTS_DIR = File.expand_path("thecore_download_documents/fonts", __dir__)
+  FONT_FAMILY = {
+    normal: File.join(FONTS_DIR, "DejaVuSans.ttf"),
+    bold: File.join(FONTS_DIR, "DejaVuSans-Bold.ttf")
+  }.freeze
+
   def self.pdf_table header, footer, rows, table_headers, filename
     pdf = Prawn::Document.new page_layout: :landscape, page_size: "A4"
+    pdf.font_families.update("DejaVuSans" => FONT_FAMILY)
+    pdf.font "DejaVuSans"
     pdf.repeat :all do
       # Header
       pdf.bounding_box [pdf.bounds.left, pdf.bounds.top], width: pdf.bounds.width do

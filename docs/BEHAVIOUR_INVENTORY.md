@@ -34,7 +34,7 @@ footer texts from the `check` settings or translations, and filename
 ## `ThecoreDownloadDocuments.pdf_table`
 
 `ThecoreDownloadDocuments.pdf_table(header, footer, rows, table_headers, filename)` in
-`lib/thecore_download_documents.rb:10-42`: an A4 landscape PDF (Prawn, built-in Helvetica) with the
+`lib/thecore_download_documents.rb:10-42`: an A4 landscape PDF (Prawn, DejaVu Sans bundled with the gem since 3.2.0) with the
 table (headers first, bold) and the header and footer texts on every page, plus the `send_data`
 options. Answers `[pdf_bytes, { filename: "<filename>.pdf", type: "application/pdf" }]`. Caller:
 thecore_spot_check_items' `check_items` (export `pdf`).
@@ -47,7 +47,7 @@ thecore_spot_check_items' `check_items` (export `pdf`).
 | DLD-005 | host contract | confirmed | none |
 | DLD-006 | other | disputed: [#6](https://github.com/gabrieletassoni/thecore_download_documents/issues/6) | none |
 | DLD-007 | host contract | disputed: [#5](https://github.com/gabrieletassoni/thecore_download_documents/issues/5) | none |
-| DLD-008 | host contract | disputed: [#4](https://github.com/gabrieletassoni/thecore_download_documents/issues/4) | none |
+| DLD-008 | host contract | confirmed | `test/pdf_table_test.rb` |
 | DLD-009 | other | confirmed | none |
 | DLD-010 | other | confirmed | none |
 | DLD-011 | security | confirmed | none |
@@ -55,8 +55,8 @@ thecore_spot_check_items' `check_items` (export `pdf`).
 
 **DLD-001 The caller's rows are not modified.** Given `rows = [['Rossi', 8]]`, when
 `pdf_table(header, footer, rows, %w[Name Hours], 'hours')` renders, then `rows` is still
-`[['Rossi', 8]]`, and the PDF draws `Name`, `Hours` first, in bold (Helvetica-Bold), then `Rossi`,
-`8` (#3).
+`[['Rossi', 8]]`, and the PDF draws `Name`, `Hours` first, in bold, then `Rossi`,
+`8` (#3); the headers are DejaVu Sans Bold since 3.2.0 (DLD-008).
 
 **DLD-003 The table, the header and the footer.** Given header `{ left: "L", center: "C", right: "R" }`,
 the same footer, `rows = [["a", 1]]` and `table_headers = %w[A B]`, when `pdf_table(..., "x")`, then
@@ -66,7 +66,7 @@ aligned, size 8, at the top) and the footer's `L`, `C`, `R` (size 8, 18 pt above
 the page is A4 landscape (`/MediaBox [0 0 841.89 595.28]`).
 
 **DLD-004 Header and footer on every page.** Given 2,000 rows of two short cells, when rendered, then
-the PDF has 100 pages (1.6 s, 1,389,511 bytes), the header and footer are drawn once as a stamp and
+the PDF has 106 pages (1.4 s, 1,389,504 bytes; 100 pages with Helvetica before 3.2.0), the header and footer are drawn once as a stamp and
 painted on every page (`/Stamp1 Do` once per page); the table headers are repeated at the top of every
 page (`header: true`, read only).
 
@@ -87,14 +87,18 @@ or `[Time.utc(2026, 12, 13, 10), BigDecimal("4.50")]`, then `Prawn::Errors::Unre
 (raised by the first cell; a `BigDecimal` alone was not probed);
 given `[{ a: 1 }, 2]`, then `NoMethodError` (`undefined method 'a=' for an instance of Prawn::Table::Cell::Text`). *Intended* (maintainer, 2026-12-13, [#5](https://github.com/gabrieletassoni/thecore_download_documents/issues/5)): every cell (headers included) is converted with `to_s`, `nil` staying an empty cell: `[:sym, Date.new(2026, 12, 13)]` draws `sym`, `2026-12-13`.
 
-**DLD-008 Text must fit Windows-1252.** *Today*: Given a cell `"Città perché €"`, then it is drawn (as
-Windows-1252); given a cell `"Łódź"` or `"😀"`, or the header `{ left: "✓ ok" }`, then
-`Prawn::Errors::IncompatibleStringEncoding` ("Your document includes text that's not compatible with
-the Windows-1252 character set. …"). *Intended* (maintainer, 2026-12-13, [#4](https://github.com/gabrieletassoni/thecore_download_documents/issues/4)): the whole document uses DejaVu Sans (bold for the table headers), bundled with the gem, same layout and sizes: `"Łódź"`, `"✓ ok"` and Cyrillic text are drawn.
+**DLD-008 Text is drawn in the bundled DejaVu Sans.** Given cells `"Łódź"`, `"Привет"`,
+`"Città perché €"` and `"✓ ok"`, the header `{ left: "✓ header" }` and the footer
+`{ right: "Ελληνικά" }`, then all of them are drawn: the whole document uses DejaVu Sans 2.37 (bold for
+the table headers), shipped in `lib/thecore_download_documents/fonts/` with its licence and embedded
+as subsets (`/BaseFont /<tag>+DejaVuSans`, `DejaVuSans-Bold`); sizes and layout are unchanged. A
+character the font lacks (an emoji, `"😀 x"`) raises nothing and is drawn as the font's missing-glyph
+box. Fixed in 3.2.0 (#4): before it, the built-in Helvetica accepted only Windows-1252 and `"Łódź"`,
+`"😀"` or a `"✓"` in the header raised `Prawn::Errors::IncompatibleStringEncoding`.
 
 **DLD-009 A table wider than the page raises.** Given 40 columns of `"abcdefghij"`, then
 `Prawn::Errors::CannotFit` ("Table's width was set too small to contain its contents (min width
-799.8399999999996, requested 769.89)"); a single 5,000-character cell wraps inside its column, and a
+813.7600000000007, requested 769.89)"; 37 such columns fit, with DejaVu Sans since 3.2.0); a single 5,000-character cell wraps inside its column, and a
 cell of 200 lines continues on the next page (2 pages).
 
 **DLD-010 Cell text is drawn literally.** Given a cell `"<b>x</b>"`, then the PDF draws `<b>x</b>` as
