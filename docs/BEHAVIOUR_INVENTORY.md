@@ -1,7 +1,7 @@
 # Behaviour inventory: thecore_download_documents
 
 - **ATOM**: thecore_download_documents, release line 3 (3.1.1)
-- **Last full audit**: none (full draft 2026-12-13, Phase B of thecore#43; to confirm)
+- **Last full audit**: 2026-12-13 (every seam confirmed by the maintainer)
 - **Seams**: [`ThecoreDownloadDocuments.pdf_table`](#thecoredownloaddocumentspdf_table) · [`ThecoreDownloadDocuments.csv_table`](#thecoredownloaddocumentscsv_table) · [Gem wiring and dependencies](#gem-wiring-and-dependencies)
 
 The functional description of this ATOM and its test backlog (thecore ADR 0013). Entries are
@@ -42,37 +42,16 @@ thecore_spot_check_items' `check_items` (export `pdf`).
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | DLD-001 | host contract | confirmed | `test/pdf_table_test.rb` |
-| DLD-003 | host contract | proposed | existing, not id-named: `test/pdf_table_test.rb` |
-| DLD-004 | host contract | proposed | existing, not id-named: `test/pdf_table_test.rb` |
-| DLD-005 | host contract | proposed | none |
-| DLD-006 | other | proposed | none |
-| DLD-007 | host contract | proposed | none |
-| DLD-008 | host contract | proposed | none |
-| DLD-009 | other | proposed | none |
-| DLD-010 | other | proposed | none |
-| DLD-011 | security | proposed | none |
+| DLD-003 | host contract | confirmed | existing, not id-named: `test/pdf_table_test.rb` |
+| DLD-004 | host contract | confirmed | existing, not id-named: `test/pdf_table_test.rb` |
+| DLD-005 | host contract | confirmed | none |
+| DLD-006 | other | disputed: [#6](https://github.com/gabrieletassoni/thecore_download_documents/issues/6) | none |
+| DLD-007 | host contract | disputed: [#5](https://github.com/gabrieletassoni/thecore_download_documents/issues/5) | none |
+| DLD-008 | host contract | disputed: [#4](https://github.com/gabrieletassoni/thecore_download_documents/issues/4) | none |
+| DLD-009 | other | confirmed | none |
+| DLD-010 | other | confirmed | none |
+| DLD-011 | security | confirmed | none |
 
-**Open questions**
-
-1. DLD-008, any text outside Windows-1252 (`Łódź`, `✓`, an emoji, Cyrillic, Chinese) in a cell or in
-   the header or footer raises `Prawn::Errors::IncompatibleStringEncoding`, so the whole download is a
-   500: the built-in Helvetica has no UTF-8. An item description pasted from a supplier is enough.
-   Options: (a) keep; **(b) ★ recommended**: embed a UTF-8 TrueType font shipped with the gem (e.g.
-   DejaVu Sans, free licence) for the whole document, same layout; (c) replace characters Helvetica
-   cannot draw with `?` (no font, but text is lost).
-2. DLD-007, a cell that is not a String, Integer, Float or `nil` raises: a `Date`, `Time` or `Symbol`
-   raises `Prawn::Errors::UnrecognizedTableContent`, a Hash raises `NoMethodError` (a `BigDecimal` alone was not probed);
-   `csv_table` writes all of them (DLD-015). Options: (a) keep (callers pass Strings and numbers);
-   **(b) ★ recommended**: convert every cell with `to_s` (`nil` stays empty), so both helpers accept the
-   same rows; (c) raise an `ArgumentError` naming the row and column.
-3. DLD-009, more columns than fit across an A4 landscape page raise `Prawn::Errors::CannotFit`
-   (40 columns of 10 characters: min width 799.84, requested 769.89). Options: **(a) ★ recommended**:
-   keep (the caller chooses its columns; the error is explicit); (b) shrink the font until the table
-   fits; (c) let the caller pass `page_size` / `font_size`.
-4. DLD-006, a `nil` header or footer raises `NoMethodError` (`undefined method '[]' for nil`); a header
-   value that is not a String (`{ left: 8 }`) raises `undefined method 'encode'`; string keys
-   (`{ "left" => ... }`) are silently ignored. Options: (a) keep; **(b) ★ recommended**: treat `nil` as
-   `{}`, read keys with indifferent access and `to_s` the values; (c) raise an `ArgumentError`.
 
 **DLD-001 The caller's rows are not modified.** Given `rows = [['Rossi', 8]]`, when
 `pdf_table(header, footer, rows, %w[Name Hours], 'hours')` renders, then `rows` is still
@@ -98,26 +77,25 @@ then the PDF has only the table headers (`A`, `B`) and the header and footer; gi
 Given `table_headers = []` and `rows = []`, it raises `NoMethodError` (`undefined method '+' for nil`,
 from prawn-table).
 
-**DLD-006 Header and footer must be Hashes of Strings with Symbol keys.** Given header `nil`, then
+**DLD-006 Header and footer must be Hashes of Strings with Symbol keys.** *Today*: Given header `nil`, then
 `NoMethodError` (`undefined method '[]' for nil`); given `{ left: 8 }`, then `NoMethodError`
 (`undefined method 'encode' for an instance of Integer`); given `{ "left" => "SL" }`, then the PDF
-draws no header text (`SL` absent). Open question 4.
+draws no header text (`SL` absent). *Intended* (maintainer, 2026-12-13, [#6](https://github.com/gabrieletassoni/thecore_download_documents/issues/6)): a `nil` header or footer is `{}`, keys are read with indifferent access and values converted with `to_s`.
 
-**DLD-007 Cells must be Strings, Integers, Floats or nil.** Given a row `[:sym, Date.new(2026, 12, 13)]`
+**DLD-007 Cells must be Strings, Integers, Floats or nil.** *Today*: Given a row `[:sym, Date.new(2026, 12, 13)]`
 or `[Time.utc(2026, 12, 13, 10), BigDecimal("4.50")]`, then `Prawn::Errors::UnrecognizedTableContent`
 (raised by the first cell; a `BigDecimal` alone was not probed);
-given `[{ a: 1 }, 2]`, then `NoMethodError` (`undefined method 'a=' for an instance of Prawn::Table::Cell::Text`).
-Open question 2.
+given `[{ a: 1 }, 2]`, then `NoMethodError` (`undefined method 'a=' for an instance of Prawn::Table::Cell::Text`). *Intended* (maintainer, 2026-12-13, [#5](https://github.com/gabrieletassoni/thecore_download_documents/issues/5)): every cell (headers included) is converted with `to_s`, `nil` staying an empty cell: `[:sym, Date.new(2026, 12, 13)]` draws `sym`, `2026-12-13`.
 
-**DLD-008 Text must fit Windows-1252.** Given a cell `"Città perché €"`, then it is drawn (as
+**DLD-008 Text must fit Windows-1252.** *Today*: Given a cell `"Città perché €"`, then it is drawn (as
 Windows-1252); given a cell `"Łódź"` or `"😀"`, or the header `{ left: "✓ ok" }`, then
 `Prawn::Errors::IncompatibleStringEncoding` ("Your document includes text that's not compatible with
-the Windows-1252 character set. …"). Open question 1.
+the Windows-1252 character set. …"). *Intended* (maintainer, 2026-12-13, [#4](https://github.com/gabrieletassoni/thecore_download_documents/issues/4)): the whole document uses DejaVu Sans (bold for the table headers), bundled with the gem, same layout and sizes: `"Łódź"`, `"✓ ok"` and Cyrillic text are drawn.
 
 **DLD-009 A table wider than the page raises.** Given 40 columns of `"abcdefghij"`, then
 `Prawn::Errors::CannotFit` ("Table's width was set too small to contain its contents (min width
 799.8399999999996, requested 769.89)"); a single 5,000-character cell wraps inside its column, and a
-cell of 200 lines continues on the next page (2 pages). Open question 3.
+cell of 200 lines continues on the next page (2 pages).
 
 **DLD-010 Cell text is drawn literally.** Given a cell `"<b>x</b>"`, then the PDF draws `<b>x</b>` as
 text (no inline formatting).
@@ -139,30 +117,13 @@ options: comma, `"\n"`, double-quote quoting), plus the `send_data` options. Ans
 | id | risk | status | test |
 | --- | --- | --- | --- |
 | DLD-002 | host contract | confirmed | `test/csv_table_test.rb` |
-| DLD-012 | host contract | proposed | existing, not id-named: `test/csv_table_test.rb` |
-| DLD-013 | other | proposed | none |
-| DLD-014 | security | proposed | none |
-| DLD-015 | other | proposed | none |
-| DLD-016 | host contract | proposed | none |
-| DLD-017 | security | proposed | none |
+| DLD-012 | host contract | confirmed | existing, not id-named: `test/csv_table_test.rb` |
+| DLD-013 | other | confirmed | none |
+| DLD-014 | security | disputed: [#7](https://github.com/gabrieletassoni/thecore_download_documents/issues/7) | none |
+| DLD-015 | other | confirmed | none |
+| DLD-016 | host contract | disputed: [#8](https://github.com/gabrieletassoni/thecore_download_documents/issues/8) | none |
+| DLD-017 | security | confirmed | none |
 
-**Open questions**
-
-1. DLD-014, cells starting with `=`, `+`, `-` or `@` are written as they are
-   (`=HYPERLINK("http://x")`), so a value typed by a user (an item description) becomes a formula when
-   the CSV is opened in Excel or LibreOffice (CSV/formula injection). Options: (a) keep;
-   **(b) ★ recommended**: prefix such a String cell with `'` (OWASP advice), numbers left alone, so a
-   negative number `-3` stays a number; (c) prefix every String cell starting with those characters,
-   numbers included as strings.
-2. DLD-016, the CSV is UTF-8 without a byte-order mark and comma-separated: Excel with Italian
-   settings opens it as one column and shows `CittÃ `. Options: (a) keep (LibreOffice and scripts read
-   it fine); **(b) ★ recommended**: prepend the UTF-8 BOM (`"﻿"`), so Excel reads the accents,
-   separator unchanged (backward compatible for scripts that strip a BOM); (c) BOM and `;` separator
-   (Italian Excel opens it in columns, but every other reader must change).
-3. DLD-015, a row that is not an Array (`[{ a: 1 }]`) raises `NoMethodError`
-   (`undefined method 'collect' for nil`), while `pdf_table` and `csv_table` both accept `nil` rows.
-   Options: **(a) ★ recommended**: keep (callers pass arrays of arrays); (b) raise an `ArgumentError`
-   naming the row.
 
 **DLD-002 The caller's rows are not modified.** Given `rows = [['Rossi', 8]]`, when
 `csv_table(rows, %w[Name Hours], 'hours')` renders, then `rows` is still `[['Rossi', 8]]` and the
@@ -177,18 +138,18 @@ a cell `a"b` is written `"a""b"` and a cell with a newline is quoted (`"c\nd"`).
 then `"\n"`; a `nil` cell is empty (`"a,\n"`); rows of different lengths are written as they are
 (`"A,B\na\nb,2,3\n"`).
 
-**DLD-014 Cells are written as they are, formulas included.** Given the row
+**DLD-014 Cells are written as they are, formulas included.** *Today*: Given the row
 `["=1+2", "+SUM(A1)", "-3", "@cmd", "=HYPERLINK(\"http://x\")"]`, then the line is
-`=1+2,+SUM(A1),-3,@cmd,"=HYPERLINK(""http://x"")"`. Open question 1.
+`=1+2,+SUM(A1),-3,@cmd,"=HYPERLINK(""http://x"")"`. *Intended* (maintainer, 2026-12-13, [#7](https://github.com/gabrieletassoni/thecore_download_documents/issues/7)): a String cell starting with `=`, `+`, `-` or `@` is written with a leading `'`; numbers stay numbers.
 
 **DLD-015 Any cell is written with `to_s`.** Given the row
 `[:sym, Date.new(2026, 12, 13), Time.utc(2026, 12, 13, 10), BigDecimal("4.50"), 4.5, true]`, then
 `sym,2026-12-13,2026-12-13 10:00:00 UTC,4.5,4.5,true`; a nested Array is written as its `inspect`,
-quoted (`"[""x"", ""y""]"`); a row that is a Hash raises `NoMethodError`. Open question 3.
+quoted (`"[""x"", ""y""]"`); a row that is a Hash raises `NoMethodError`.
 
-**DLD-016 UTF-8, no BOM, comma.** Given `[["Città", "€"]]`, then `"A,B\nCittà,€\n"` encoded UTF-8
+**DLD-016 UTF-8, no BOM, comma.** *Today*: Given `[["Città", "€"]]`, then `"A,B\nCittà,€\n"` encoded UTF-8
 with no byte-order mark; a CSV of ASCII text only is tagged `US-ASCII`; a binary (`ASCII-8BIT`) cell
-`"caf\xC3\xA9"` is copied byte for byte. Open question 2.
+`"caf\xC3\xA9"` is copied byte for byte. *Intended* (maintainer, 2026-12-13, [#8](https://github.com/gabrieletassoni/thecore_download_documents/issues/8)): the CSV starts with the UTF-8 BOM and is UTF-8; the separator stays the comma.
 
 **DLD-017 The filename is used as given.** Given filename `"../../etc/passwd"`, then
 `{ filename: "../../etc/passwd.csv", type: "text/csv" }`; no file is written (as DLD-011).
@@ -203,29 +164,17 @@ with no byte-order mark; a CSV of ASCII text only is tagged `US-ASCII`; a binary
 
 | id | risk | status | test |
 | --- | --- | --- | --- |
-| DLD-018 | host contract | proposed | existing, not id-named: `test/dummy_boot_smoke_test.rb` |
-| DLD-019 | other | proposed | none |
+| DLD-018 | host contract | disputed: [#9](https://github.com/gabrieletassoni/thecore_download_documents/issues/9) | existing, not id-named: `test/dummy_boot_smoke_test.rb` |
+| DLD-019 | other | disputed: [#9](https://github.com/gabrieletassoni/thecore_download_documents/issues/9), [#10](https://github.com/gabrieletassoni/thecore_download_documents/issues/10) | none |
 
-**Open questions**
 
-1. DLD-019, the helpers use only Prawn, prawn-table and CSV, yet the gem requires
-   `thecore_ui_rails_admin` and declares `thecore_ui_commons` (and `matrix`, which Prawn 2.5 already
-   declares itself): every host that installs it loads RailsAdmin. Options: (a) keep (every host using
-   it already has RailsAdmin); **(b) ★ recommended**: drop the `require "thecore_ui_rails_admin"` and
-   the `thecore_ui_rails_admin` / `thecore_ui_commons` dependencies, keeping `rails`, `prawn`,
-   `prawn-table`, `csv` (backward compatible: the only caller, thecore_spot_check_items, gets RailsAdmin
-   on its own); (c) also drop `matrix`.
-2. The Railtie and the rake file are empty: the gem needs no Rails hook. Options: **(a) ★ recommended**:
-   keep the Railtie (the Dummy boot test finds the gem by it) and delete the commented rake file;
-   (b) keep both; (c) drop both and make the gem a plain library.
-
-**DLD-018 Requiring the gem.** Given a host whose bundle has thecore_download_documents, when Bundler
+**DLD-018 Requiring the gem.** *Today*: Given a host whose bundle has thecore_download_documents, when Bundler
 requires it, then `ThecoreDownloadDocuments`, `Prawn::Document`, `Prawn::Table` and `CSV` are
 defined, `ThecoreDownloadDocuments::Railtie` is among `Rails.application.railties`, and
-`thecore_ui_rails_admin` (with `ThecoreUiCommons`) is loaded.
+`thecore_ui_rails_admin` (with `ThecoreUiCommons`) is loaded. *Intended* (maintainer, 2026-12-13, [#9](https://github.com/gabrieletassoni/thecore_download_documents/issues/9)): the gem no longer requires or declares `thecore_ui_rails_admin` and `thecore_ui_commons`.
 
-**DLD-019 No initializer, no task, no route.** Given the app booted, then the gem adds no
-initializer, rake task, route, migration, seed or translation (read only).
+**DLD-019 No initializer, no task, no route.** *Today*: Given the app booted, then the gem adds no
+initializer, rake task, route, migration, seed or translation (read only). *Intended* (maintainer, 2026-12-13, [#9](https://github.com/gabrieletassoni/thecore_download_documents/issues/9), [#10](https://github.com/gabrieletassoni/thecore_download_documents/issues/10)): the Railtie stays, the commented rake file is deleted (#10), and the gem depends only on `rails`, `prawn`, `prawn-table`, `matrix` and `csv` (#9).
 
 ## Optional integrations
 
