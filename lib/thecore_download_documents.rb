@@ -35,15 +35,27 @@ module ThecoreDownloadDocuments
     [pdf.render, { filename: "#{filename}.pdf", type: 'application/pdf' }]
   end
 
+  # UTF-8 with the byte-order mark, so Excel reads the accents (#8); comma separated.
+  BOM = "\uFEFF"
+  # A String cell starting with one of these becomes a formula in a spreadsheet (#7).
+  FORMULA_START = /\A[=+\-@]/
+
+  # The headers then the rows as CSV; a String cell starting with = + - @ gets a leading ' (OWASP),
+  # numbers stay numbers.
   def self.csv_table(rows, table_headers, filename)
-    csv = CSV.generate do |row|
+    csv = CSV.generate(+BOM) do |out|
       [table_headers, *rows].each do |data|
-        row << data
+        out << (data.is_a?(Array) ? data.map { |cell| formula_safe(cell) } : data)
       end
     end
 
     [csv, { filename: "#{filename}.csv", type: 'text/csv' }]
   end
+
+  def self.formula_safe(cell)
+    cell.is_a?(String) && cell.match?(FORMULA_START) ? "'#{cell}" : cell
+  end
+  private_class_method :formula_safe
 
   # One line of three texts at +top+; a nil header or footer is empty, keys are indifferent and every
   # value goes through to_s (#6).
