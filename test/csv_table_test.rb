@@ -5,7 +5,7 @@ require 'test_helper'
 # ThecoreDownloadDocuments.csv_table: rows (with their headers first) as CSV, plus the options a
 # controller's send_data takes.
 class CsvTableTest < ActiveSupport::TestCase
-  BOM = "﻿"
+  BOM = "\uFEFF"
 
   def csv(rows, headers = %w[A B], filename = 'x')
     ThecoreDownloadDocuments.csv_table(rows, headers, filename)

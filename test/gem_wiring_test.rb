@@ -23,8 +23,8 @@ class GemWiringTest < ActiveSupport::TestCase
 
   test 'DLD-019 no initializer, rake task, route, migration, seed or translation of its own' do
     root = File.expand_path('..', __dir__)
-    shipped = GEMSPEC.files.select { |file| File.file?(File.join(root, file)) }
-                       .reject { |file| file.start_with?('lib/thecore_download_documents/') }
+    files = GEMSPEC.files.select { |file| File.file?(File.join(root, file)) }
+    shipped = files.reject { |file| file.start_with?('lib/thecore_download_documents/') }
 
     assert_equal %w[MIT-LICENSE README.md Rakefile lib/thecore_download_documents.rb], shipped.sort
     assert_empty Dir[File.join(root, '{app,config,db}/**/*')]
