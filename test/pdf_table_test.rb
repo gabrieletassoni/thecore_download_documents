@@ -1,7 +1,7 @@
 # frozen_string_literal: true
 
 require 'test_helper'
-require 'pdf-reader'
+require_relative 'support/pdf_reading'
 
 # ThecoreDownloadDocuments.pdf_table: an A4 landscape PDF with the table (headers first) and the
 # given header and footer texts on every page, plus the options a controller's send_data takes.
@@ -9,25 +9,7 @@ class PdfTableTest < ActiveSupport::TestCase
   HEADER = { left: 'IMAS', center: 'Worked hours', right: 'December' }.freeze
   FOOTER = { left: 'Printed by admin', right: 'mytask' }.freeze
 
-  # The texts drawn on a page, in drawing order (the table, then the header and footer stamp):
-  # pdf-reader decodes the embedded fonts glyph by glyph; glyphs on one line closer than a cell's
-  # padding are one text, a gap wider than a hairline being a space.
-  def drawn_texts(pdf, page: 1)
-    glyphs = PDF::Reader.new(StringIO.new(pdf)).page(page).runs(merge: false, skip_zero_width: true)
-    glyphs.slice_when { |a, b| a.y != b.y || (b.x - a.endx).abs > 4 }.map { |text| join_glyphs(text) }
-  end
-
-  def join_glyphs(glyphs)
-    glyphs.each_cons(2).map { |a, b| b.x - a.endx > 0.5 ? "#{a.text} " : a.text }.join + glyphs.last.text
-  end
-
-  def page_count(pdf)
-    PDF::Reader.new(StringIO.new(pdf)).page_count
-  end
-
-  def fonts(pdf)
-    pdf.scan(%r{/BaseFont /(?:\h{6}\+)?([\w-]+)}).flatten.uniq.sort
-  end
+  include PdfReading
 
   def render(rows, header: HEADER, footer: FOOTER, table_headers: %w[Name Hours], filename: 'hours')
     ThecoreDownloadDocuments.pdf_table(header, footer, rows, table_headers, filename)
@@ -110,18 +92,35 @@ class PdfTableTest < ActiveSupport::TestCase
     assert_raises(NoMethodError) { render([], table_headers: []) }
   end
 
-  test 'DLD-009 a table wider than the page raises CannotFit; long cells wrap and continue' do
+  test 'DLD-009 a table wider than the page raises CannotFit' do
     error = assert_raises(Prawn::Errors::CannotFit) { render([['abcdefghij'] * 40], table_headers: ['h'] * 40) }
     assert_match(/requested 769.89/, error.message)
     render([['abcdefghij'] * 37], table_headers: ['h'] * 37)
+  end
 
-    # A cell taller than a page goes to a new page and is cut at its bottom (#13, needs triage).
+  test 'DLD-009 a cell taller than a page continues on the next pages, no text lost' do
+    lines = Array.new(200) { |i| "line #{i}" }
+    pdf, = render([['before', 0], [lines.join("\n"), 1], ['after', 2]], header: {}, footer: {}, table_headers: %w[A B])
+    texts = (1..page_count(pdf)).flat_map { |page| drawn_texts(pdf, page: page) }
+
+    assert_operator page_count(pdf), :>, 2
+    assert_equal lines, texts.grep(/\Aline \d+\z/)
+    assert_equal %w[before 0 1 after 2], texts - lines - %w[A B]
+    assert_equal page_count(pdf), texts.count('A')
+
     pdf, = render([['x' * 5000, 1]], header: {}, footer: {})
-    assert_equal 2, page_count(pdf)
-    assert_operator drawn_texts(pdf, page: 2).join.count('x'), :<, 5000
-    pdf, = render([[Array.new(200) { |i| "line #{i}" }.join("\n"), 1]], header: {}, footer: {})
-    assert_equal 2, page_count(pdf)
-    assert_equal 'line 34', drawn_texts(pdf, page: 2).last(2).first
+    texts = (1..page_count(pdf)).flat_map { |page| drawn_texts(pdf, page: page) }
+    assert_equal 5000, texts.join.count('x')
+  end
+
+  test 'DLD-009 a cell that cannot fit a page raises naming its row and column' do
+    tall = Array.new(34) { |i| "h#{i}" }.join("\n")
+    error = assert_raises(ArgumentError) { render([['', "b\nb\nb\nb"]], table_headers: ['Name', tall]) }
+    assert_match(/row 1, column 2 \(h0/, error.message)
+
+    taller = Array.new(60) { |i| "h#{i}" }.join("\n")
+    error = assert_raises(ArgumentError) { render([['a', 1]], table_headers: ['Name', taller]) }
+    assert_match(/table headers, column 2 \(h0/, error.message)
   end
 
   test 'DLD-010 cell text is drawn literally' do

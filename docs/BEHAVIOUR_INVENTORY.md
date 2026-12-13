@@ -1,6 +1,6 @@
 # Behaviour inventory: thecore_download_documents
 
-- **ATOM**: thecore_download_documents, release line 3 (3.2.0)
+- **ATOM**: thecore_download_documents, release line 3 (3.2.1)
 - **Last full audit**: 2026-12-13 (every seam confirmed by the maintainer)
 - **Seams**: [`ThecoreDownloadDocuments.pdf_table`](#thecoredownloaddocumentspdf_table) · [`ThecoreDownloadDocuments.csv_table`](#thecoredownloaddocumentscsv_table) · [Gem wiring and dependencies](#gem-wiring-and-dependencies)
 
@@ -9,7 +9,8 @@ drafted and confirmed seam by seam with the `behaviour-inventory` skill (thecore
 only `confirmed` entries drive `/tdd`, and test names start with the entry id (prefix `DLD-`). Inventory, tests and code change in the same commit.
 
 Every shipped file belongs to one seam: `lib/thecore_download_documents.rb` (both helpers and the
-requires), `lib/thecore_download_documents/railtie.rb`, `lib/thecore_download_documents/version.rb` and
+requires), `lib/thecore_download_documents/page_rows.rb` (since 3.2.1, `pdf_table`'s row splitting,
+DLD-009), `lib/thecore_download_documents/railtie.rb`, `lib/thecore_download_documents/version.rb` and
 (since 3.2.0) the fonts under `lib/thecore_download_documents/fonts/` (Gem wiring; the fonts serve `pdf_table`).
 
 Values below come from probes in the Dummy app on PostgreSQL on 2026-12-13 (scratch database
@@ -34,7 +35,7 @@ footer texts from the `check` settings or translations, and filename
 ## `ThecoreDownloadDocuments.pdf_table`
 
 `ThecoreDownloadDocuments.pdf_table(header, footer, rows, table_headers, filename)` in
-`lib/thecore_download_documents.rb:10-42`: an A4 landscape PDF (Prawn, DejaVu Sans bundled with the gem since 3.2.0) with the
+`lib/thecore_download_documents.rb:20-44`: an A4 landscape PDF (Prawn, DejaVu Sans bundled with the gem since 3.2.0) with the
 table (headers first, bold) and the header and footer texts on every page, plus the `send_data`
 options. Answers `[pdf_bytes, { filename: "<filename>.pdf", type: "application/pdf" }]`. Caller:
 thecore_spot_check_items' `check_items` (export `pdf`).
@@ -99,13 +100,22 @@ character the font lacks (an emoji, `"😀 x"`) raises nothing and is drawn as t
 box. Fixed in 3.2.0 (#4): before it, the built-in Helvetica accepted only Windows-1252 and `"Łódź"`,
 `"😀"` or a `"✓"` in the header raised `Prawn::Errors::IncompatibleStringEncoding`.
 
-**DLD-009 A table wider than the page raises.** Given 40 columns of `"abcdefghij"`, then
-`Prawn::Errors::CannotFit` ("Table's width was set too small to contain its contents (min width
-813.7600000000007, requested 769.89)"; 37 such columns fit, with DejaVu Sans since 3.2.0). A cell
-taller than a page is not split: its row moves to a new page and is cut at the page's bottom, with no
-error (5,000 `x`: page 1 empty, 3,640 drawn on page 2; 200 lines: `line 0`..`line 34` drawn on page
-2, the rest lost). The draft wrote "wraps" / "continues on the next page" without reading the drawn
-text back; open for triage in [#13](https://github.com/gabrieletassoni/thecore_download_documents/issues/13).
+**DLD-009 A table wider than the page raises; a cell taller than a page continues on the next pages.**
+Given 40 columns of `"abcdefghij"`, then `Prawn::Errors::CannotFit` ("Table's width was set too small
+to contain its contents (min width 813.7600000000007, requested 769.89)"; 37 such columns fit, with
+DejaVu Sans since 3.2.0). Given a row taller than what a page holds below the table headers (a cell of
+200 lines, or of 5,000 `x`), when rendered, then the row becomes several rows of the same column
+widths, each cell's text continuing in the next one, drawn over the following pages under the
+repeated table headers: every line `line 0`..`line 199` and all 5,000 `x` are drawn, in order, and the
+row's other cells are drawn once, in its first piece; the rows before and after it are unchanged. A
+cell that cannot fit any text on a page raises `ArgumentError` naming its row (1-based in `rows`) and
+column (1-based, with the first line of its header): table headers of 34 lines leave no room for a
+body line, so `"pdf_table: row 1, column 2 (h0) cannot fit on a page"`; a table header taller than a
+page raises `"pdf_table: table headers, column 2 (h0) cannot fit on a page"`. Splitting is in
+`ThecoreDownloadDocuments::PageRows` (`lib/thecore_download_documents/page_rows.rb`), since prawn-table
+never splits a row. Fixed in 3.2.1 (#13): before it, prawn-table moved such a row to a new page and cut
+it at the page's bottom with no error (5,000 `x`: 3,640 drawn; 200 lines: `line 0`..`line 34` drawn,
+the rest lost).
 
 **DLD-010 Cell text is drawn literally.** Given a cell `"<b>x</b>"`, then the PDF draws `<b>x</b>` as
 text (no inline formatting).
@@ -119,7 +129,7 @@ translation and a timestamp.
 ## `ThecoreDownloadDocuments.csv_table`
 
 `ThecoreDownloadDocuments.csv_table(rows, table_headers, filename)` in
-`lib/thecore_download_documents.rb:44-52`: the headers then the rows as CSV (`CSV.generate`, default
+`lib/thecore_download_documents.rb:46-57`: the headers then the rows as CSV (`CSV.generate`, default
 options: comma, `"\n"`, double-quote quoting), plus the `send_data` options. Answers
 `[csv_string, { filename: "<filename>.csv", type: "text/csv" }]`. Caller: thecore_spot_check_items'
 `check_items` (export `csv`).
@@ -172,8 +182,8 @@ ASCII-only one too); the separator is the comma. Fixed in 3.2.0 (#8): before it,
 
 ## Gem wiring and dependencies
 
-`lib/thecore_download_documents.rb` (requires `matrix`, `prawn`, `prawn/table`, `csv` and the
-Railtie), `ThecoreDownloadDocuments::Railtie` (an empty `Rails::Railtie`, kept so a host and the Dummy
+`lib/thecore_download_documents.rb` (requires `matrix`, `prawn`, `prawn/table`, `csv`, the
+Railtie and `PageRows`), `ThecoreDownloadDocuments::Railtie` (an empty `Rails::Railtie`, kept so a host and the Dummy
 boot test find the gem among the railties) and the gemspec (`rails >= 8.1, < 8.2`, `prawn ~> 2.2`,
 `prawn-table ~> 0.2`, `matrix ~> 0.4`, `csv ~> 3.0`). Since 3.2.0 (#9) the gem depends on no Thecore
 ATOM, so the Dummy app is a plain Rails app (no Devise `User`, `Ability` or asset stubs); its only

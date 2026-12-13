@@ -5,6 +5,7 @@ require 'prawn'
 require 'prawn/table'
 require 'csv'
 require 'thecore_download_documents/railtie'
+require 'thecore_download_documents/page_rows'
 
 # Helpers that render rows as a PDF table or as a CSV, with the options a controller's send_data takes.
 module ThecoreDownloadDocuments
@@ -29,7 +30,10 @@ module ThecoreDownloadDocuments
 
     # The table sits between the header and the footer.
     pdf.bounding_box [pdf.bounds.left, pdf.bounds.top - 8], width: pdf.bounds.width, height: pdf.bounds.height - 16 do
-      pdf.table(cells([table_headers, *rows]), header: true) { |table| table.row(0).font_style = :bold }
+      data = cells([table_headers, *rows])
+      widths = pdf.make_table(data, header: true) { |table| bold_header(table) }.column_widths
+      rows = PageRows.new(pdf, widths).call(data)
+      pdf.table(rows, header: true, column_widths: widths) { |table| bold_header(table) }
     end
 
     [pdf.render, { filename: "#{filename}.pdf", type: 'application/pdf' }]
@@ -68,6 +72,12 @@ module ThecoreDownloadDocuments
     end
   end
   private_class_method :edge_texts
+
+  def self.bold_header(table)
+    table.row(0).font_style = :bold
+    table
+  end
+  private_class_method :bold_header
 
   # Every cell as text, so the PDF accepts the rows the CSV does; nil stays an empty cell (#5).
   def self.cells(rows)
