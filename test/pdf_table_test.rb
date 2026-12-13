@@ -1,20 +1,34 @@
 # frozen_string_literal: true
 
 require 'test_helper'
+require 'pdf-reader'
 
 # ThecoreDownloadDocuments.pdf_table: an A4 landscape PDF with the table (headers first) and the
 # given header and footer texts on every page, plus the options a controller's send_data takes.
 class PdfTableTest < ActiveSupport::TestCase
-  # The texts Prawn drew, one per TJ operator (its kerning splits a text into hex pieces).
-  def drawn_texts(pdf)
-    pdf.scan(/\[(.*?)\] TJ/).map { |(pieces)| pieces.scan(/<(\h*)>/).join.then { |hex| [hex].pack('H*') } }
+  HEADER = { left: 'ACME', center: 'Worked hours', right: 'December' }.freeze
+  FOOTER = { left: 'Printed by admin', right: 'myapp' }.freeze
+
+  # The texts drawn on a page, in drawing order (the table, then the header and footer stamp):
+  # pdf-reader decodes the embedded fonts glyph by glyph; glyphs on one line closer than a cell's
+  # padding are one text, a gap wider than a hairline being a space.
+  def drawn_texts(pdf, page: 1)
+    glyphs = PDF::Reader.new(StringIO.new(pdf)).page(page).runs(merge: false, skip_zero_width: true)
+    glyphs.slice_when { |a, b| a.y != b.y || (b.x - a.endx).abs > 4 }.map do |text|
+      text.each_cons(2).map { |a, b| b.x - a.endx > 0.5 ? "#{a.text} " : a.text }.join + text.last.text
+    end
   end
 
-  def render(rows, pages: 1)
-    rows *= pages if pages > 1
-    ThecoreDownloadDocuments.pdf_table({ left: 'ACME', center: 'Worked hours', right: 'December' },
-                                       { left: 'Printed by admin', right: 'myapp' },
-                                       rows, %w[Name Hours], 'hours')
+  def page_count(pdf)
+    PDF::Reader.new(StringIO.new(pdf)).page_count
+  end
+
+  def fonts(pdf)
+    pdf.scan(%r{/BaseFont /(?:\h{6}\+)?([\w-]+)}).flatten.uniq.sort
+  end
+
+  def render(rows, header: HEADER, footer: FOOTER, table_headers: %w[Name Hours], filename: 'hours')
+    ThecoreDownloadDocuments.pdf_table(header, footer, rows, table_headers, filename)
   end
 
   test 'draws the table headers, the rows, the header and the footer' do
@@ -34,22 +48,31 @@ class PdfTableTest < ActiveSupport::TestCase
 
   # Prawn draws a repeated block once, as a stamp (a form XObject) that every page paints.
   test 'repeats the header and the footer on every page' do
-    pdf, = render([['Rossi', 8]], pages: 60)
+    pdf, = render([['Rossi', 8]] * 60)
 
-    pages = pdf.scan(%r{/Type /Page\b}).size
+    pages = page_count(pdf)
     assert_operator pages, :>, 1
-    assert_equal 1, drawn_texts(pdf).count('Worked hours')
-    assert_equal 1, drawn_texts(pdf).count('Printed by admin')
+    assert_includes drawn_texts(pdf, page: pages), 'Worked hours'
     assert_equal pages, pdf.scan(%r{/Stamp1 Do}).size
   end
 
   test 'DLD-001 leaves the caller\'s rows as they were, the headers still first and bold' do
     rows = [['Rossi', 8]]
 
-    pdf, = render(rows)
+    pdf, = render(rows, header: {}, footer: {})
 
     assert_equal [['Rossi', 8]], rows
-    assert_equal %w[Name Hours Rossi 8], drawn_texts(pdf).first(4)
-    assert_includes pdf, '/BaseFont /Helvetica-Bold'
+    assert_equal %w[Name Hours Rossi 8], drawn_texts(pdf)
+    assert_includes fonts(pdf), 'DejaVuSans-Bold'
+  end
+
+  # DLD-008 (#4): the bundled DejaVu Sans draws text Helvetica's Windows-1252 cannot.
+  test 'DLD-008 draws UTF-8 text in cells, header and footer with the bundled DejaVu Sans' do
+    pdf, = render([['Łódź', 'Привет'], ['Città perché €', '✓ ok']],
+                  header: { left: '✓ header' }, footer: { right: 'Ελληνικά' })
+
+    assert_equal ['Name', 'Hours', 'Łódź', 'Привет', 'Città perché €', '✓ ok', '✓ header', 'Ελληνικά'],
+                 drawn_texts(pdf)
+    assert_equal %w[DejaVuSans DejaVuSans-Bold], fonts(pdf)
   end
 end
