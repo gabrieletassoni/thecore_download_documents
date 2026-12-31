@@ -58,6 +58,11 @@ permissive font licence that allows redistribution inside software. The licence 
 licences of gems, not of files, so the gem stays `MIT`; keep the LICENSE next to the fonts and update
 both together.
 
+**prawn 2.4.0 or 2.5.0**: the gemspec's `prawn ~> 2.2` admits both, and the host's bundle decides.
+`prawn` 2.5.0 needs `ttfunk` 1.8, which accepts only `bigdecimal` 3, so a host on `bigdecimal` 4 gets
+`prawn` 2.4.0. The host apps maintained with this framework stay on 2.4.0 with `bigdecimal` 4 (decided
+2026-12-31): don't raise the gemspec's floor to 2.5 until a `ttfunk` release accepts `bigdecimal` 4.
+
 Behaviour inventory: `docs/BEHAVIOUR_INVENTORY.md` (thecore ADR 0013); its Optional integrations
 section classifies every guard on a constant outside the gemspec's closure (ADR 0014).
 
